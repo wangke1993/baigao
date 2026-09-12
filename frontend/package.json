@@ -9,7 +9,7 @@
     "test:e2e": "start-server-and-test preview http://127.0.0.1:4173/ 'cypress open --e2e'",
     "test:e2e:ci": "start-server-and-test preview http://127.0.0.1:4173/ 'cypress run --e2e'",
     "build-only": "vite build",
-    "type-check": "vue-tsc --noEmit -p tsconfig.vitest.json --composite false",
+    "type-check": "vue-tsc -b tsconfig.vitest.json",
     "lint": "eslint . --ext .vue,.js,.jsx,.cjs,.mjs,.ts,.tsx,.cts,.mts --fix --ignore-path .gitignore"
   },
   "dependencies": {
@@ -47,7 +47,7 @@
     "@vue/eslint-config-prettier": "^7.0.0",
     "@vue/eslint-config-typescript": "^10.0.0",
     "@vue/test-utils": "^2.0.0",
-    "@vue/tsconfig": "^0.1.3",
+    "@vue/tsconfig": "0.9.1",
     "cypress": "^10.0.2",
     "eslint": "^8.5.0",
     "eslint-plugin-cypress": "^2.12.1",
@@ -56,11 +56,11 @@
     "npm-run-all": "^4.1.5",
     "prettier": "^2.5.1",
     "start-server-and-test": "^1.14.0",
-    "typescript": "~4.7.2",
+    "typescript": "5.9.3",
     "unplugin-auto-import": "^0.8.8",
     "unplugin-vue-components": "^0.19.6",
     "vite": "^2.9.9",
     "vitest": "^0.13.0",
-    "vue-tsc": "^0.35.2"
+    "vue-tsc": "3.3.11"
   }
 }
