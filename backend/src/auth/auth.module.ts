@@ -11,6 +11,7 @@ import { SystemLogModule } from 'src/system-log/system-log.module';
 import { RedisCacheModule } from 'src/redis-cache/redis-cache.module';
 import { SystemConfigModule } from 'src/system-config/system-config.module';
 import { MemberManagementModule } from 'src/member-management/member-management.module';
+import { GmCryptoModule } from 'src/gm-crypto/gm-crypto.module';
 import { EnvConfig } from 'src/utils/env-config';
 const envConfig = new EnvConfig;
 @Module({
@@ -26,7 +27,8 @@ const envConfig = new EnvConfig;
     SystemLogModule,
     RedisCacheModule,
     SystemConfigModule,
-    MemberManagementModule],
+    MemberManagementModule,
+    GmCryptoModule],
   providers: [AuthService, jwtStrategy],
   exports: [AuthService],
   controllers: [AuthController],

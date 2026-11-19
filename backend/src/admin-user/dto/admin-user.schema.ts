@@ -22,6 +22,21 @@ export class AdminUser extends Document {
     })
     password: string;
     @ApiProperty({
+        description: "口令算法：缺省或 md5 为存量账号，sm3 为国密升级后账号"
+    })
+    @Prop()
+    passwordAlgo?: string;
+    @ApiProperty({
+        description: "SM3 口令盐值（仅 passwordAlgo=sm3 时存在）"
+    })
+    @Prop()
+    passwordSalt?: string;
+    @ApiProperty({
+        description: "SM3 迭代次数（仅 passwordAlgo=sm3 时存在）"
+    })
+    @Prop()
+    passwordIterations?: number;
+    @ApiProperty({
         description: "角色ID数组"
     })
     @Prop({

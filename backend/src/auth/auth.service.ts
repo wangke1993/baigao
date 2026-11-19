@@ -9,6 +9,7 @@ import { RolePermissionsService } from 'src/role-permissions/role-permissions.se
 import { decode, encode } from 'utf8';
 import { JwtService } from '@nestjs/jwt';
 import { DC0004 } from 'src/data-dictionary/dic-enum';
+import { GmCryptoService } from 'src/gm-crypto/gm-crypto.service';
 @Injectable()
 export class AuthService {
   constructor(
@@ -16,7 +17,8 @@ export class AuthService {
     private systemConfigService: SystemConfigService,
     private readonly rolePermissionsService: RolePermissionsService,
     private readonly jwtService: JwtService,
-    private redisCacheService: RedisCacheService
+    private redisCacheService: RedisCacheService,
+    private readonly gmCryptoService: GmCryptoService,
   ) { }
 
   async validateUser(userName: string, passWord: string): Promise<AdminUser> {
@@ -93,7 +95,8 @@ export class AuthService {
   }
 
   async adminLogin(loginForm: LoginFrom, req: any): Promise<string> {
-    const user = await this.adminUserService.getAdminUserByUserNameAndPassWord(loginForm.userName, loginForm.password);
+    const password = await this.resolveLoginPassword(loginForm);
+    const user = await this.adminUserService.verifyLogin(loginForm.userName, password);
     if (user) {
       if (user.disable) {
         throw new Error("账号被禁用");
@@ -136,5 +139,35 @@ export class AuthService {
       }
       throw new Error("账号或密码错误");
     }
+  }
+
+  /**
+   * 解析登录口令：
+   * - 国密开启：encrypted=true 时校验 nonce 并用 SM2 解密；否则仅当 GM_ALLOW_PLAINTEXT=true 才放行明文
+   * - 国密关闭：维持旧行为（明文）
+   */
+  private async resolveLoginPassword(loginForm: LoginFrom): Promise<string> {
+    if (this.gmCryptoService.isEnabled()) {
+      if (!loginForm.encrypted) {
+        if (!this.gmCryptoService.isPlaintextAllowed()) {
+          throw new Error('登录失败：请使用国密安全登录');
+        }
+        return loginForm.password;
+      }
+      if (!loginForm.keyId) {
+        throw new Error('登录校验已失效，请刷新页面后重试');
+      }
+      await this.gmCryptoService.consumeNonce(loginForm.nonce, loginForm.keyId);
+      try {
+        return await this.gmCryptoService.decryptPassword(loginForm.password, loginForm.keyId);
+      } catch {
+        // 统一按账号密码错误返回，避免暴露密钥/密文细节
+        throw new Error('账号或密码错误');
+      }
+    }
+    if (loginForm.encrypted) {
+      throw new Error('国密登录未开启，请刷新页面后重试');
+    }
+    return loginForm.password;
   }
 }

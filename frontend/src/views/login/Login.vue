@@ -27,6 +27,7 @@ import { onMounted, reactive, ref } from "vue";
 import { AuthControllerLogin } from "@/api/AuthControllerApi";
 import { LoginFromDto } from "@/api/dto/LoginFromDto";
 import { alertError, alertSuccess, alertWarning } from "@/utils/message";
+import { buildLoginPayload } from "@/utils/gmCrypto";
 import { INFO_STATUS } from "@/utils/enum/infoType";
 import { saveToken } from "@/utils/authTokenUtil";
 import { useRoute, useRouter } from "vue-router";
@@ -58,7 +59,9 @@ export default {
         }
         loginActive.value = true;
         try {
-          const { data } = await AuthControllerLogin(loginForm);
+          // 国密开启时先把口令做 SM2 加密；配置拉取失败直接中止（不降级明文）
+          const payload = await buildLoginPayload(loginForm.userName, loginForm.password);
+          const { data } = await AuthControllerLogin(payload as any);
           if (data.status === INFO_STATUS.success) {
             alertSuccess("登录成功");
             saveToken(data.data);

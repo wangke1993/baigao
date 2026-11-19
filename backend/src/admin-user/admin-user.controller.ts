@@ -8,7 +8,6 @@ import { AdminUserService } from './admin-user.service';
 import { AdminUser } from './dto/admin-user.schema';
 import { INFO_STATUS, ResponseInfoDto } from 'src/common-dto/response-info.dto';
 import { UpdatePasswordDto } from './dto/update-password.dto';
-import * as crypto from 'node:crypto';
 import { JwtAuthGuard } from 'src/auth/guard/jwt-auth.guard';
 import { PowerGuard } from 'src/auth/guard/power.guard';
 import { AdminUserPageDto } from './dto/admin-user-page.dto';
@@ -16,20 +15,17 @@ import { AdminUserPageDto } from './dto/admin-user-page.dto';
 @ApiTags('后台用户管理')
 @Controller('adminUser')
 export class AdminUserController {
-    private SALT_CODE: string;
     constructor(private adminUserService: AdminUserService, private systemLogService: SystemLogService) {
-        this.SALT_CODE = process.env.SALT_CODE;
     };
     @Post('create')
     @AuthTag('createAdminUser')
     @ApiOperation({ description: 'createAdminUser:创建后台用户' })
     @UseGuards(JwtAuthGuard, PowerGuard)
     async create(@Body() form: AdminUser, @Req() req: any): Promise<ResponseInfoDto<AdminUser>> {
-        form.password = crypto.createHash('md5').update(form.password + this.SALT_CODE).digest('hex');
         const info = new ResponseInfoDto<AdminUser>(req);
         try {
             info.success('成功', await this.adminUserService.create(form));
-            this.systemLogService.create('后台用户管理', `新增用户${JSON.stringify(form)}`, req);
+            this.systemLogService.create('后台用户管理', `新增用户：${form.userName}`, req);
         } catch (e) {
             info.warring(e.toString());
         }
@@ -71,11 +67,8 @@ export class AdminUserController {
     @ApiOperation({ description: 'updateAdminUserPassword:后台用户密码修改' })
     @UseGuards(JwtAuthGuard, PowerGuard)
     async updatePassword(@Body() updatePasswordDto: UpdatePasswordDto, @Param("id") id: string, @Req() req: any): Promise<ResponseInfoDto<string>> {
-        const adminUser = await this.adminUserService.getAdminUserById(id);
-        updatePasswordDto.oldPassword = crypto.createHash('md5').update(updatePasswordDto.oldPassword + this.SALT_CODE).digest('hex');
-        if (updatePasswordDto.oldPassword === adminUser.password) {
-            const password = crypto.createHash('md5').update(updatePasswordDto.newPassword + this.SALT_CODE).digest('hex');
-            await this.adminUserService.updatePassword(password, id);
+        const changed = await this.adminUserService.changePassword(id, updatePasswordDto.oldPassword, updatePasswordDto.newPassword);
+        if (changed) {
             this.systemLogService.create('后台用户管理', `修改密码成功：id:${id}`, req);
             return new ResponseInfoDto<string>(req, INFO_STATUS.success, `修改成功`);
         } else {

@@ -34,6 +34,7 @@
     "pinia-plugin-persist": "^1.0.0",
     "sass": "^1.75.0",
     "sass-loader": "^13.0.0",
+    "sm-crypto": "0.5.9",
     "utf8": "^3.0.0",
     "vue": "^3.2.36",
     "vue-router": "^4.0.15"
@@ -43,6 +44,7 @@
     "@types/animejs": "^3.1.4",
     "@types/jsdom": "^16.2.14",
     "@types/node": "^16.11.36",
+    "@types/sm-crypto": "0.3.4",
     "@vitejs/plugin-vue": "^2.3.3",
     "@vue/eslint-config-prettier": "^7.0.0",
     "@vue/eslint-config-typescript": "^10.0.0",

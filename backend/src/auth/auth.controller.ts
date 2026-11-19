@@ -17,6 +17,7 @@ import { AuthService } from './auth.service';
 import { LoginFrom } from './dto/login.dto';
 import { JwtAuthGuard } from './guard/jwt-auth.guard';
 import { PowerGuard } from './guard/power.guard';
+import { GmCryptoService } from 'src/gm-crypto/gm-crypto.service';
 import { AuthGuard } from '@nestjs/passport';
 @ApiTags('鉴权')
 @Controller('auth')
@@ -29,7 +30,8 @@ export class AuthController {
 
         private readonly authService: AuthService,
         private readonly memberManagementService: MemberManagementService,
-        private redisCacheService: RedisCacheService
+        private redisCacheService: RedisCacheService,
+        private readonly gmCryptoService: GmCryptoService
     ) { }
 
     @Post('/admin/login')
@@ -43,15 +45,23 @@ export class AuthController {
             try {
                 const singString = await this.authService.adminLogin(loginForm, req);
                 info.success("登录成功", singString);
-                this.systemLogService.create('鉴权', `用户登录成功：${decode(singString)}`, req);
+                this.systemLogService.create('鉴权', `用户登录成功：${loginForm.userName}`, req);
             } catch (error) {
                 info.error("登录失败", error.message);
-                this.systemLogService.create('鉴权', `用户登录失败：${JSON.stringify(loginForm)};${error.message}`, req);
+                // 不记录口令/密文，避免日志泄漏
+                this.systemLogService.create('鉴权', `用户登录失败：${loginForm.userName};加密:${!!loginForm.encrypted};${error.message}`, req);
             }
         } else {
             info.error('登录失败', '请输入账号密码')
         }
         return info;
+    }
+
+    @Get('/crypto-config')
+    @ApiOperation({ description: '国密登录配置：SM2 公钥 + 一次性 nonce（未开启国密时 gmEnabled=false）' })
+    async cryptoConfig(@Req() req: any): Promise<ResponseInfoDto<any>> {
+        const config = await this.gmCryptoService.getCryptoConfig();
+        return new ResponseInfoDto<any>(req).success('成功', config);
     }
 
     @Post('/weChat/login/:code')

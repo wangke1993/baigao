@@ -83,6 +83,18 @@ export class RedisCacheService {
         await this.client.del(this.REDIS_KEY + key);
     }
     /**
+     * 原子获取并删除（一次性 nonce 防重放用；Lua 保证 GET+DEL 不拆分）
+     * @param key 键
+     * @returns 获取到的值，不存在返回 null
+     */
+    async getdel(key: string): Promise<any> {
+        if (!this.client) {
+            await this.getClient();
+        }
+        const script = "local value = redis.call('GET', KEYS[1]); if value then redis.call('DEL', KEYS[1]) end; return value";
+        return await this.client.eval(script, 1, this.REDIS_KEY + key);
+    }
+    /**
      * 清空缓存数据
      */
     async flushall(): Promise<any> {
