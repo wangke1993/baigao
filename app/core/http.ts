@@ -1,5 +1,5 @@
 import { API_BASE, TOKEN_KEY } from '@/core/env'
-import { getStorage } from '@/core/storage'
+import { getStorage, removeStorage } from '@/core/storage'
 import type { ApiResult } from '@/types/models'
 
 type HttpMethod = 'GET' | 'POST' | 'PUT' | 'DELETE'
@@ -21,7 +21,8 @@ export class HttpError extends Error {
 function redirectToLogin(): void {
   try {
     const pages = getCurrentPages()
-    const current = pages.length > 0 ? (pages[pages.length - 1] as any).route : ''
+    removeStorage(TOKEN_KEY)
+    const current = pages.length > 0 ? String((pages[pages.length - 1] as any).route || '').replace(/^\//, '') : ''
     if (current === 'pages/login/index') {
       return
     }

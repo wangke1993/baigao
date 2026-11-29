@@ -43,6 +43,9 @@ export function assetUrl(path?: string | null): string {
   if (path.indexOf('http://') === 0 || path.indexOf('https://') === 0 || path.indexOf('data:') === 0) {
     return path
   }
+  if (path.indexOf('/static/') === 0) {
+    return path
+  }
   if (path.charAt(0) !== '/') {
     return API_BASE + '/' + path
   }

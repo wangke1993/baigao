@@ -83,7 +83,7 @@ async function loadData() {
     confRes.data.forEach((item) => {
       map[item.confSelect] = item.confValue
     })
-    note.value = map['DC00390003'] || ''
+    note.value = (map['DC00390003'] || '').replace(/<[^>]+>/g, '')
     const raw = map['DC00390004']
     if (raw) {
       let parsed: any = raw
