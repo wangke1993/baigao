@@ -1,0 +1,300 @@
+<template>
+  <view class="page">
+    <view class="header">
+      <view class="header__row">
+        <image class="avatar" :src="avatarSrc" mode="aspectFill"></image>
+        <view class="header__info">
+          <text class="header__name">{{ displayName }}</text>
+          <view class="vip">
+            <text class="vip__text">{{ displayRank }}</text>
+          </view>
+        </view>
+        <image class="header__qr" src="/static/icon/qr.png" mode="aspectFit"></image>
+      </view>
+    </view>
+
+    <view class="wallet" v-if="wallet">
+      <view class="wallet__top">
+        <text class="wallet__label">账户余额（元）</text>
+        <text class="wallet__balance">{{ formatMoney(wallet.balance) }}</text>
+      </view>
+      <view class="wallet__actions">
+        <view class="wallet__btn wallet__btn--solid" @click="toDetails">
+          <text class="wallet__btn-text wallet__btn-text--solid">查看明细</text>
+        </view>
+        <view class="wallet__btn wallet__btn--ghost" @click="toWithdraw">
+          <text class="wallet__btn-text wallet__btn-text--ghost">提现</text>
+        </view>
+      </view>
+    </view>
+
+    <view class="menu">
+      <!-- #ifdef MP-WEIXIN -->
+      <view class="menu__item" v-if="!hasPhone" @click="toBindPhone">
+        <image class="menu__icon" src="/static/icon/phone.png" mode="aspectFit"></image>
+        <text class="menu__label">绑定手机号</text>
+        <text class="menu__arrow">›</text>
+      </view>
+      <!-- #endif -->
+      <view class="menu__item" @click="toPage('/pages/agreement/privacy')">
+        <image class="menu__icon" src="/static/icon/about.png" mode="aspectFit"></image>
+        <text class="menu__label">隐私政策</text>
+        <text class="menu__arrow">›</text>
+      </view>
+      <view class="menu__item" @click="toPage('/pages/agreement/user')">
+        <image class="menu__icon" src="/static/icon/about.png" mode="aspectFit"></image>
+        <text class="menu__label">用户协议</text>
+        <text class="menu__arrow">›</text>
+      </view>
+      <view class="menu__item" @click="logout">
+        <image class="menu__icon" src="/static/icon/about.png" mode="aspectFit"></image>
+        <text class="menu__label menu__label--danger">退出登录</text>
+        <text class="menu__arrow">›</text>
+      </view>
+    </view>
+
+    <view class="footer">
+      <text class="footer__text">窗帘通 · 多端统一账号</text>
+    </view>
+  </view>
+</template>
+
+<script setup lang="ts">
+import { ensureLogin, goHome } from '@/composables/useAuth'
+import { getMyWallet } from '@/api/member'
+import { assetUrl, formatMoney } from '@/core/format'
+import { useUser } from '@/store/user'
+import type { MemberInfo, WalletInfo } from '@/types/models'
+
+const user = useUser()
+const member = ref<MemberInfo | null>(null)
+const wallet = ref<WalletInfo | null>(null)
+
+const avatarSrc = ref('/static/background/default-user.png')
+const displayName = ref('未登录')
+const displayRank = ref('普通会员')
+const hasPhone = ref(false)
+
+function syncView() {
+  const info = member.value
+  avatarSrc.value = assetUrl(info ? info.avatar : '')
+  displayName.value = info && info.userName ? info.userName : '微信用户'
+  displayRank.value = info && info.rankName ? info.rankName : '普通会员'
+  hasPhone.value = !!(info && info.phoneNumber)
+}
+
+onShow(async () => {
+  if (!ensureLogin()) {
+    return
+  }
+  user.restore()
+  member.value = user.state.member
+  syncView()
+  await loadWallet()
+})
+
+async function loadWallet() {
+  try {
+    const res = await getMyWallet()
+    wallet.value = res.data
+  } catch (e) {
+    wallet.value = null
+  }
+}
+
+function toDetails() {
+  if (!wallet.value) {
+    return
+  }
+  uni.navigateTo({ url: '/pages/wallet/details?uuid=' + wallet.value.UUID })
+}
+
+function toWithdraw() {
+  uni.navigateTo({ url: '/pages/wallet/withdraw' })
+}
+
+function toBindPhone() {
+  uni.navigateTo({ url: '/pages/login/index?bind=1' })
+}
+
+function toPage(path: string) {
+  uni.navigateTo({ url: path })
+}
+
+function logout() {
+  uni.showModal({
+    title: '提示',
+    content: '确定退出登录？',
+    success: (res) => {
+      if (res.confirm) {
+        user.clear()
+        goHome()
+      }
+    }
+  })
+}
+</script>
+
+<style scoped>
+.header {
+  background-color: #0d5ad3;
+  padding: 48rpx 40rpx 88rpx;
+}
+
+.header__row {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+}
+
+.avatar {
+  width: 120rpx;
+  height: 120rpx;
+  border-radius: 60rpx;
+  background-color: #ffffff;
+}
+
+.header__info {
+  flex: 1;
+  margin-left: 28rpx;
+  display: flex;
+  flex-direction: column;
+}
+
+.header__name {
+  color: #ffffff;
+  font-size: 40rpx;
+  font-weight: 700;
+}
+
+.vip {
+  margin-top: 12rpx;
+  align-self: flex-start;
+  background-color: #f8eeda;
+  border-radius: 20rpx;
+  padding: 4rpx 16rpx;
+}
+
+.vip__text {
+  color: #7b4e0a;
+  font-size: 22rpx;
+  font-weight: 600;
+}
+
+.header__qr {
+  width: 44rpx;
+  height: 44rpx;
+}
+
+.wallet {
+  margin: -56rpx 24rpx 0;
+  background-color: #22252e;
+  border-radius: 20rpx;
+  padding: 32rpx;
+}
+
+.wallet__top {
+  display: flex;
+  flex-direction: column;
+}
+
+.wallet__label {
+  color: #b9becd;
+  font-size: 24rpx;
+}
+
+.wallet__balance {
+  color: #ffffff;
+  font-size: 52rpx;
+  font-weight: 700;
+  margin-top: 8rpx;
+}
+
+.wallet__actions {
+  display: flex;
+  flex-direction: row;
+  margin-top: 28rpx;
+}
+
+.wallet__btn {
+  height: 64rpx;
+  border-radius: 32rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 32rpx;
+  margin-right: 20rpx;
+}
+
+.wallet__btn--solid {
+  background-color: #d8ad5d;
+}
+
+.wallet__btn--ghost {
+  border-width: 2rpx;
+  border-color: #d8ad5d;
+}
+
+.wallet__btn-text {
+  font-size: 24rpx;
+  font-weight: 600;
+}
+
+.wallet__btn-text--solid {
+  color: #2b1a00;
+}
+
+.wallet__btn-text--ghost {
+  color: #d8ad5d;
+}
+
+.menu {
+  margin: 24rpx;
+  background-color: #ffffff;
+  border-radius: 20rpx;
+  padding: 0 28rpx;
+}
+
+.menu__item {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  height: 108rpx;
+  border-bottom-width: 2rpx;
+  border-bottom-style: solid;
+  border-bottom-color: #f0f2f5;
+}
+
+.menu__icon {
+  width: 40rpx;
+  height: 40rpx;
+}
+
+.menu__label {
+  flex: 1;
+  margin-left: 20rpx;
+  color: #1d2541;
+  font-size: 28rpx;
+}
+
+.menu__label--danger {
+  color: #d9534f;
+}
+
+.menu__arrow {
+  color: #c3c8d6;
+  font-size: 36rpx;
+}
+
+.footer {
+  padding: 48rpx 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.footer__text {
+  color: #b0b6c6;
+  font-size: 22rpx;
+}
+</style>

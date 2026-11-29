@@ -1,0 +1,62 @@
+<template>
+  <view class="tabs">
+    <view
+      class="tabs__item"
+      :class="{ 'tabs__item--active': tab.value === modelValue }"
+      v-for="tab in tabs"
+      :key="tab.value"
+      @click="select(tab.value)"
+    >
+      <text class="tabs__text" :class="{ 'tabs__text--active': tab.value === modelValue }">{{ tab.label }}</text>
+      <view class="tabs__line" v-if="tab.value === modelValue"></view>
+    </view>
+  </view>
+</template>
+
+<script setup lang="ts">
+defineProps({
+  tabs: { type: Array, default: () => [] },
+  modelValue: { type: String, default: '' }
+})
+
+const emit = defineEmits(['update:modelValue'])
+
+function select(value: string) {
+  emit('update:modelValue', value)
+}
+</script>
+
+<style scoped>
+.tabs {
+  display: flex;
+  flex-direction: row;
+  background-color: #ffffff;
+}
+
+.tabs__item {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  height: 88rpx;
+}
+
+.tabs__text {
+  color: #9598a4;
+  font-size: 28rpx;
+}
+
+.tabs__text--active {
+  color: #1d2541;
+  font-weight: 700;
+}
+
+.tabs__line {
+  width: 40rpx;
+  height: 6rpx;
+  border-radius: 3rpx;
+  background-color: #0d5ad3;
+  margin-top: 8rpx;
+}
+</style>

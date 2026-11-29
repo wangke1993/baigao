@@ -1,0 +1,125 @@
+<template>
+  <view class="page">
+    <AppTabs :tabs="tabs" :model-value="active" @update:model-value="onTab" />
+    <scroll-view class="list" scroll-y @scrolltolower="loadMore">
+      <view class="item" v-for="item in list" :key="item.UUID || item.addDate">
+        <view class="item__top">
+          <text class="item__status">状态：{{ item.statusText || '-' }}</text>
+          <text class="item__amount">￥{{ formatMoney(item.amount) }}</text>
+        </view>
+        <text class="item__reason" v-if="String(item.status) === '2' && item.rejectReason">
+          拒绝原因：{{ item.rejectReason }}
+        </text>
+        <view class="item__row">
+          <text class="item__meta">提现单号：{{ item.withdrawalNo || '-' }}</text>
+          <text class="item__meta">{{ formatDate(item.addDate) }}</text>
+        </view>
+      </view>
+
+      <view class="tip" v-if="loading">加载中...</view>
+      <view class="tip" v-else-if="finished && list.length > 0">没有更多了</view>
+      <AppEmpty v-if="!loading && list.length === 0" title="暂无提现记录" />
+    </scroll-view>
+  </view>
+</template>
+
+<script setup lang="ts">
+import AppEmpty from '@/components/AppEmpty.uvue'
+import AppTabs from '@/components/AppTabs.uvue'
+import { getWithdrawalPage } from '@/api/wallet'
+import { ensureLogin } from '@/composables/useAuth'
+import { usePaging } from '@/composables/usePaging'
+import { formatDate, formatMoney } from '@/core/format'
+import type { WithdrawalItem } from '@/types/models'
+
+const tabs = [
+  { label: '全部', value: '' },
+  { label: '待审核', value: '0' },
+  { label: '被拒绝', value: '2' },
+  { label: '已通过', value: '1' }
+]
+
+const active = ref('')
+
+const { list, loading, finished, refresh, loadMore } = usePaging<WithdrawalItem>({
+  pageSize: 20,
+  fetcher: async (pageIndex, pageSize) => {
+    const res = await getWithdrawalPage({
+      pageIndex,
+      pageSize,
+      status: active.value
+    })
+    return { list: res.data.list || [], total: res.data.total }
+  }
+})
+
+function onTab(value: string) {
+  active.value = value
+  refresh()
+}
+
+onLoad(() => {
+  if (!ensureLogin()) {
+    return
+  }
+  refresh()
+})
+</script>
+
+<style scoped>
+.page {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  background-color: #f0f2f5;
+}
+
+.list {
+  flex: 1;
+}
+
+.item {
+  background-color: #ffffff;
+  margin: 16rpx 24rpx 0;
+  border-radius: 16rpx;
+  padding: 28rpx;
+}
+
+.item__top {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.item__status {
+  color: #1d2541;
+  font-size: 28rpx;
+  font-weight: 600;
+}
+
+.item__amount {
+  color: #1d2541;
+  font-size: 30rpx;
+  font-weight: 700;
+}
+
+.item__reason {
+  color: #d9534f;
+  font-size: 24rpx;
+  margin-top: 12rpx;
+}
+
+.item__row {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 16rpx;
+}
+
+.item__meta {
+  color: #8a91a6;
+  font-size: 22rpx;
+}
+</style>

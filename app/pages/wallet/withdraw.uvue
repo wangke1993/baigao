@@ -1,0 +1,233 @@
+<template>
+  <view class="page page--padded">
+    <view class="balance-card">
+      <text class="balance-card__label">可提现余额（元）</text>
+      <text class="balance-card__value">{{ balanceText }}</text>
+      <text class="balance-card__hint" v-if="limit > 0">单次最高提现 {{ limitText }} 元</text>
+    </view>
+
+    <view class="card form">
+      <text class="form__label">提现金额</text>
+      <view class="form__input-row">
+        <text class="form__symbol">￥</text>
+        <input class="form__input" type="digit" v-model="amount" placeholder="请输入提现金额" />
+        <text class="form__all" @click="withdrawAll">全部提现</text>
+      </view>
+      <text class="form__note" v-if="note">{{ note }}</text>
+      <button
+        class="btn btn--primary form__submit"
+        :class="{ 'btn--disabled': !canSubmit }"
+        :disabled="!canSubmit || submitting"
+        @click="submit"
+      >
+        {{ submitting ? '提交中...' : '立即提现' }}
+      </button>
+      <view class="form__records" @click="toRecords">
+        <text class="form__records-text">查看提现记录</text>
+      </view>
+    </view>
+  </view>
+</template>
+
+<script setup lang="ts">
+import { getSystemConfig } from '@/api/config'
+import { getMyWallet } from '@/api/member'
+import { applyWithdrawal } from '@/api/wallet'
+import { ensureLogin } from '@/composables/useAuth'
+import { formatMoney } from '@/core/format'
+
+const balance = ref(0)
+const limit = ref(0)
+const note = ref('')
+const amount = ref('')
+const submitting = ref(false)
+
+const balanceText = computed(() => formatMoney(balance.value))
+const limitText = computed(() => (limit.value > 0 ? String(limit.value) : ''))
+
+const maxAmount = computed(() => {
+  const available = balance.value / 100
+  if (limit.value > 0) {
+    return Math.min(limit.value, available)
+  }
+  return available
+})
+
+const canSubmit = computed(() => {
+  const value = Number(amount.value)
+  return Number.isFinite(value) && value > 0 && value <= maxAmount.value
+})
+
+function toast(title: string) {
+  uni.showToast({ title, icon: 'none' })
+}
+
+function withdrawAll() {
+  if (maxAmount.value <= 0) {
+    toast('暂无可提现余额')
+    return
+  }
+  amount.value = maxAmount.value.toFixed(2)
+}
+
+async function loadData() {
+  try {
+    const walletRes = await getMyWallet()
+    balance.value = walletRes.data.balance || 0
+  } catch (e) {
+    balance.value = 0
+  }
+  try {
+    const confRes = await getSystemConfig('DC00390003,DC00390004')
+    const map: Record<string, string> = {}
+    confRes.data.forEach((item) => {
+      map[item.confSelect] = item.confValue
+    })
+    note.value = map['DC00390003'] || ''
+    const raw = map['DC00390004']
+    if (raw) {
+      let parsed: any = raw
+      try {
+        parsed = JSON.parse(raw)
+      } catch (e) {
+        parsed = raw
+      }
+      const value = Number(parsed)
+      limit.value = Number.isFinite(value) ? value : 0
+    }
+  } catch (e) {
+    // 配置读取失败不影响提现，按无上限处理
+  }
+}
+
+async function submit() {
+  if (submitting.value) {
+    return
+  }
+  const value = Number(amount.value)
+  if (!Number.isFinite(value) || value <= 0) {
+    toast('请输入正确的提现金额')
+    return
+  }
+  if (value > maxAmount.value) {
+    toast('提现金额超出可提现余额')
+    return
+  }
+  submitting.value = true
+  try {
+    await applyWithdrawal(Math.round(value * 100))
+    uni.showToast({ title: '提现申请已提交', icon: 'none' })
+    setTimeout(() => {
+      uni.navigateBack()
+    }, 800)
+  } catch (e) {
+    // http 层已 toast
+  } finally {
+    submitting.value = false
+  }
+}
+
+function toRecords() {
+  uni.navigateTo({ url: '/pages/wallet/records' })
+}
+
+onLoad(async () => {
+  if (!ensureLogin()) {
+    return
+  }
+  await loadData()
+})
+</script>
+
+<style scoped>
+.balance-card {
+  background-color: #22252e;
+  border-radius: 20rpx;
+  padding: 36rpx 32rpx;
+  display: flex;
+  flex-direction: column;
+}
+
+.balance-card__label {
+  color: #b9becd;
+  font-size: 24rpx;
+}
+
+.balance-card__value {
+  color: #ffffff;
+  font-size: 56rpx;
+  font-weight: 700;
+  margin-top: 12rpx;
+}
+
+.balance-card__hint {
+  color: #d8ad5d;
+  font-size: 22rpx;
+  margin-top: 12rpx;
+}
+
+.form {
+  margin-top: 24rpx;
+  display: flex;
+  flex-direction: column;
+}
+
+.form__label {
+  color: #1d2541;
+  font-size: 28rpx;
+  font-weight: 600;
+}
+
+.form__input-row {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  border-bottom-width: 2rpx;
+  border-bottom-style: solid;
+  border-bottom-color: #eef0f5;
+  margin-top: 24rpx;
+  padding-bottom: 16rpx;
+}
+
+.form__symbol {
+  color: #1d2541;
+  font-size: 40rpx;
+  font-weight: 700;
+}
+
+.form__input {
+  flex: 1;
+  height: 80rpx;
+  font-size: 40rpx;
+  color: #1d2541;
+  margin-left: 8rpx;
+}
+
+.form__all {
+  color: #0d5ad3;
+  font-size: 24rpx;
+}
+
+.form__note {
+  color: #8a91a6;
+  font-size: 22rpx;
+  margin-top: 20rpx;
+  line-height: 1.6;
+}
+
+.form__submit {
+  margin-top: 48rpx;
+}
+
+.form__records {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 28rpx 0 0;
+}
+
+.form__records-text {
+  color: #0d5ad3;
+  font-size: 24rpx;
+}
+</style>

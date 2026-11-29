@@ -1,0 +1,629 @@
+<template>
+  <view class="page">
+    <view class="brand">
+      <view class="brand__mark">
+        <text class="brand__mark-text">窗</text>
+      </view>
+      <text class="brand__name">窗帘通</text>
+      <text class="brand__desc">多端统一账号 · 一次登录</text>
+    </view>
+
+    <view class="card authorize" v-if="isAuthorizeMode">
+      <text class="authorize__title">确认授权登录</text>
+      <text class="authorize__desc">授权后，当前微信账号将登录到发起扫码的设备。</text>
+      <button
+        v-if="user.state.token"
+        class="btn btn--primary"
+        :disabled="loading"
+        @click="authorize"
+      >
+        {{ loading ? '处理中...' : '确认授权' }}
+      </button>
+      <text class="authorize__tip" v-else>请先完成登录，再确认授权</text>
+    </view>
+
+    <view class="card form" v-if="!user.state.token">
+      <!-- #ifdef MP-WEIXIN -->
+      <view class="form__block" v-if="needProfile">
+        <text class="form__title">完善资料</text>
+        <text class="form__hint">设置头像和昵称后即可使用</text>
+        <button class="avatar-btn" open-type="chooseAvatar" @chooseavatar="onChooseAvatar">
+          <image class="avatar" :src="avatarPreview" mode="aspectFill"></image>
+          <text class="avatar-btn__text">点击选择头像</text>
+        </button>
+        <input class="input form__input" type="nickname" v-model="nickname" placeholder="请输入昵称" />
+        <button class="btn btn--primary form__submit" :disabled="loading" @click="submitProfile">
+          {{ loading ? '提交中...' : '保存并继续' }}
+        </button>
+      </view>
+
+      <view class="form__block" v-else-if="needPhone">
+        <text class="form__title">绑定手机号</text>
+        <text class="form__hint">用于接收订单与提现通知</text>
+        <button
+          class="btn btn--primary form__submit"
+          open-type="getPhoneNumber"
+          @getphonenumber="bindPhone"
+        >
+          一键绑定手机号
+        </button>
+        <text class="form__skip" @click="finish">暂不绑定，先进入</text>
+      </view>
+
+      <view class="form__block" v-else>
+        <button
+          class="btn"
+          :class="agreed ? 'btn--primary' : 'btn--disabled'"
+          :disabled="loading || !agreed"
+          @click="startWechatLogin"
+        >
+          {{ loading ? '登录中...' : '微信一键登录' }}
+        </button>
+      </view>
+      <!-- #endif -->
+
+      <!-- #ifndef MP-WEIXIN -->
+      <view class="form__block">
+        <text class="form__title">扫码登录</text>
+        <text class="form__hint">使用已登录的微信小程序扫描下方二维码</text>
+        <image v-if="qrImage" class="qr" :src="qrImage" mode="aspectFit"></image>
+        <view v-else class="qr qr--empty">
+          <text class="qr__empty-text">勾选下方协议后生成二维码</text>
+        </view>
+        <text class="status">{{ statusText }}</text>
+        <button class="btn btn--ghost form__submit" v-if="agreed" @click="loadQr">
+          刷新二维码
+        </button>
+      </view>
+      <!-- #endif -->
+    </view>
+
+    <view class="card form" v-else-if="!isAuthorizeMode">
+      <text class="form__title">已登录</text>
+      <text class="form__hint">当前账号已登录，可直接进入首页。</text>
+      <button class="btn btn--primary form__submit" @click="finish">进入首页</button>
+    </view>
+
+    <view class="agree" v-if="!user.state.token">
+      <view class="agree__check" :class="{ 'agree__check--on': agreed }" @click="toggleAgree">
+        <text class="agree__tick" v-if="agreed">✓</text>
+      </view>
+      <text class="agree__text">我已阅读并同意</text>
+      <text class="agree__link" @click="openPage('/pages/agreement/privacy')">《隐私政策》</text>
+      <text class="agree__text">和</text>
+      <text class="agree__link" @click="openPage('/pages/agreement/user')">《用户协议》</text>
+    </view>
+
+    <view class="footer">
+      <text class="footer__text">登录即代表你同意窗帘通的服务条款</text>
+    </view>
+  </view>
+</template>
+
+<script setup lang="ts">
+import {
+  bindWechatPhone,
+  checkLoginQr,
+  createLoginQr,
+  markQrScanned,
+  qrAuthorize,
+  registerMember,
+  wechatLoginRegistration
+} from '@/api/auth'
+import { uploadImage } from '@/core/http'
+import { useUser } from '@/store/user'
+
+const user = useUser()
+const member = computed(() => user.state.member)
+
+const agreed = ref(false)
+const loading = ref(false)
+const statusText = ref('')
+const needProfile = ref(false)
+const needPhone = ref(false)
+const nickname = ref('')
+const avatarUrl = ref('')
+const qrImage = ref('')
+const qrKey = ref('')
+const authorizeKey = ref('')
+const isAuthorizeMode = ref(false)
+
+let pollTimer: any = null
+let polling = false
+
+function isMP(): boolean {
+  let mp = false
+  // #ifdef MP-WEIXIN
+  mp = true
+  // #endif
+  return mp
+}
+
+const avatarPreview = computed(() => {
+  if (avatarUrl.value && avatarUrl.value.indexOf('http') === 0) {
+    return avatarUrl.value
+  }
+  if (avatarUrl.value) {
+    return avatarUrl.value
+  }
+  return '/static/background/default-user.png'
+})
+
+function toast(title: string) {
+  uni.showToast({ title, icon: 'none' })
+}
+
+function toggleAgree() {
+  agreed.value = !agreed.value
+  if (agreed.value && !isMP() && !qrImage.value) {
+    loadQr()
+  }
+}
+
+function openPage(path: string) {
+  uni.navigateTo({ url: path })
+}
+
+function boot() {
+  user.restore()
+  if (!user.state.token) {
+    return
+  }
+  if (isAuthorizeMode.value) {
+    statusText.value = '请确认授权'
+    return
+  }
+  const info = member.value
+  if (!info || !info.userName) {
+    needProfile.value = true
+    return
+  }
+  if (!info.phoneNumber) {
+    needPhone.value = true
+    return
+  }
+  finish()
+}
+
+function finish() {
+  if (isAuthorizeMode.value) {
+    return
+  }
+  uni.switchTab({ url: '/pages/home/index' })
+}
+
+function ensurePrivacy(): Promise<void> {
+  return new Promise((resolve) => {
+    let done = false
+    const finishPrivacy = () => {
+      if (!done) {
+        done = true
+        resolve()
+      }
+    }
+    // #ifdef MP-WEIXIN
+    if (typeof wx !== 'undefined' && wx.requirePrivacyAuthorize) {
+      wx.requirePrivacyAuthorize({
+        success: finishPrivacy,
+        fail: finishPrivacy
+      })
+      return
+    }
+    // #endif
+    finishPrivacy()
+  })
+}
+
+async function startWechatLogin() {
+  if (!agreed.value) {
+    toast('请先阅读并同意协议')
+    return
+  }
+  if (loading.value) {
+    return
+  }
+  loading.value = true
+  statusText.value = ''
+  await ensurePrivacy()
+  uni.login({
+    provider: 'weixin',
+    success: async (res) => {
+      try {
+        const result = await wechatLoginRegistration(res.code)
+        user.setSession(result.data)
+        loading.value = false
+        boot()
+      } catch (e) {
+        loading.value = false
+        statusText.value = '登录失败，请重试'
+      }
+    },
+    fail: () => {
+      loading.value = false
+      statusText.value = '微信登录失败，请重试'
+    }
+  })
+}
+
+function onChooseAvatar(e: any) {
+  const detail = e && e.detail ? e.detail : {}
+  if (detail.avatarUrl) {
+    avatarUrl.value = detail.avatarUrl
+  }
+}
+
+async function submitProfile() {
+  if (loading.value) {
+    return
+  }
+  if (!avatarUrl.value) {
+    toast('请选择头像')
+    return
+  }
+  if (!nickname.value.trim()) {
+    toast('请输入昵称')
+    return
+  }
+  const info = member.value
+  if (!info || !info.openId) {
+    toast('登录信息缺失，请重新登录')
+    return
+  }
+  loading.value = true
+  try {
+    let avatar = avatarUrl.value
+    if (avatar.indexOf('http') !== 0) {
+      avatar = await uploadImage(avatar)
+    }
+    const result = await registerMember({
+      openId: info.openId,
+      userName: nickname.value.trim(),
+      avatar,
+      sex: 0
+    })
+    user.setSession(result.data)
+    needProfile.value = false
+    const next = user.state.member
+    if (next && !next.phoneNumber) {
+      needPhone.value = true
+    } else {
+      finish()
+    }
+  } catch (e) {
+    toast('保存失败，请重试')
+  } finally {
+    loading.value = false
+  }
+}
+
+async function bindPhone(e: any) {
+  const code = e && e.detail ? e.detail.code : ''
+  if (!code) {
+    toast('未获取到手机号')
+    return
+  }
+  if (loading.value) {
+    return
+  }
+  loading.value = true
+  try {
+    const result = await bindWechatPhone(code)
+    const info = user.state.member
+    if (info) {
+      info.phoneNumber = result.data
+      user.setMember(info)
+    }
+    needPhone.value = false
+    finish()
+  } catch (e) {
+    toast('绑定失败，请重试')
+  } finally {
+    loading.value = false
+  }
+}
+
+async function loadQr() {
+  if (!agreed.value) {
+    toast('请先阅读并同意协议')
+    return
+  }
+  if (loading.value) {
+    return
+  }
+  loading.value = true
+  statusText.value = '正在生成登录二维码...'
+  try {
+    const result = await createLoginQr('pages/login/index')
+    qrImage.value = result.data.QR
+    qrKey.value = result.data.key
+    statusText.value = '请使用微信扫描二维码'
+    startPoll()
+  } catch (e) {
+    statusText.value = '二维码生成失败，请稍后重试'
+  } finally {
+    loading.value = false
+  }
+}
+
+function startPoll() {
+  stopPoll()
+  polling = true
+  pollTimer = setInterval(async () => {
+    if (!polling || !qrKey.value) {
+      return
+    }
+    try {
+      const result = await checkLoginQr(qrKey.value)
+      const value = result.data || ''
+      if (value === 'AWAIT') {
+        statusText.value = '等待扫码'
+      } else if (value === 'SCAN') {
+        statusText.value = '已扫码，请在手机上确认'
+      } else if (value.indexOf('AUTHORIZE;') === 0) {
+        stopPoll()
+        user.setSession(value.split(';')[1])
+        finish()
+      } else if (value === 'EXPIRE') {
+        stopPoll()
+        statusText.value = '二维码已过期，请刷新'
+      }
+    } catch (e) {
+      // 轮询失败不打断，下一轮继续
+    }
+  }, 2000)
+}
+
+function stopPoll() {
+  polling = false
+  if (pollTimer) {
+    clearInterval(pollTimer)
+    pollTimer = null
+  }
+}
+
+async function authorize() {
+  if (!authorizeKey.value || loading.value) {
+    return
+  }
+  loading.value = true
+  try {
+    await qrAuthorize(authorizeKey.value)
+    toast('授权成功')
+    setTimeout(() => {
+      uni.switchTab({ url: '/pages/home/index' })
+    }, 600)
+  } catch (e) {
+    toast('授权失败，请重试')
+  } finally {
+    loading.value = false
+  }
+}
+
+onLoad((query: any) => {
+  const scene = query && query.scene ? String(query.scene) : ''
+  if (scene) {
+    authorizeKey.value = scene
+    isAuthorizeMode.value = true
+    markQrScanned(scene).catch(() => {})
+  }
+  if (query && String(query.bind) === '1') {
+    needPhone.value = true
+  }
+  boot()
+})
+
+onUnload(() => {
+  stopPoll()
+})
+</script>
+
+<style scoped>
+.brand {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 72rpx 0 48rpx;
+}
+
+.brand__mark {
+  width: 128rpx;
+  height: 128rpx;
+  border-radius: 32rpx;
+  background-color: #0d5ad3;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.brand__mark-text {
+  color: #ffffff;
+  font-size: 64rpx;
+  font-weight: 700;
+}
+
+.brand__name {
+  color: #1d2541;
+  font-size: 44rpx;
+  font-weight: 700;
+  margin-top: 24rpx;
+}
+
+.brand__desc {
+  color: #8a91a6;
+  font-size: 24rpx;
+  margin-top: 12rpx;
+}
+
+.card {
+  margin: 0 32rpx;
+}
+
+.form {
+  padding: 40rpx 32rpx;
+}
+
+.form__block {
+  display: flex;
+  flex-direction: column;
+}
+
+.form__title {
+  color: #1d2541;
+  font-size: 36rpx;
+  font-weight: 700;
+}
+
+.form__hint {
+  color: #8a91a6;
+  font-size: 24rpx;
+  margin-top: 12rpx;
+  margin-bottom: 32rpx;
+}
+
+.form__input {
+  margin-top: 24rpx;
+}
+
+.form__submit {
+  margin-top: 32rpx;
+}
+
+.form__skip {
+  color: #8a91a6;
+  font-size: 24rpx;
+  text-align: center;
+  padding: 24rpx 0;
+}
+
+.avatar-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  background-color: transparent;
+  border-width: 0;
+  padding: 0;
+}
+
+.avatar-btn::after {
+  border-width: 0;
+}
+
+.avatar {
+  width: 144rpx;
+  height: 144rpx;
+  border-radius: 72rpx;
+  background-color: #f0f2f5;
+}
+
+.avatar-btn__text {
+  color: #0d5ad3;
+  font-size: 24rpx;
+  margin-top: 16rpx;
+}
+
+.qr {
+  width: 400rpx;
+  height: 400rpx;
+  align-self: center;
+  margin: 8rpx 0 24rpx;
+}
+
+.qr--empty {
+  background-color: #f4f5fa;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 16rpx;
+}
+
+.qr__empty-text {
+  color: #9aa1b5;
+  font-size: 24rpx;
+  padding: 0 32rpx;
+  text-align: center;
+}
+
+.status {
+  color: #6b7390;
+  font-size: 24rpx;
+  text-align: center;
+  margin: 16rpx 0;
+}
+
+.authorize {
+  margin-bottom: 24rpx;
+  border-width: 2rpx;
+  border-color: #d8ad5d;
+}
+
+.authorize__title {
+  color: #1d2541;
+  font-size: 32rpx;
+  font-weight: 700;
+}
+
+.authorize__desc {
+  color: #6b7390;
+  font-size: 24rpx;
+  margin: 12rpx 0 24rpx;
+}
+
+.authorize__tip {
+  color: #8a91a6;
+  font-size: 24rpx;
+}
+
+.agree {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  padding: 32rpx 40rpx 0;
+}
+
+.agree__check {
+  width: 32rpx;
+  height: 32rpx;
+  border-radius: 16rpx;
+  border-width: 2rpx;
+  border-color: #c3c8d6;
+  border-style: solid;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-right: 12rpx;
+}
+
+.agree__check--on {
+  background-color: #0d5ad3;
+  border-color: #0d5ad3;
+}
+
+.agree__tick {
+  color: #ffffff;
+  font-size: 20rpx;
+}
+
+.agree__text {
+  color: #8a91a6;
+  font-size: 22rpx;
+}
+
+.agree__link {
+  color: #0d5ad3;
+  font-size: 22rpx;
+}
+
+.footer {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 48rpx 0 32rpx;
+}
+
+.footer__text {
+  color: #b0b6c6;
+  font-size: 22rpx;
+}
+</style>

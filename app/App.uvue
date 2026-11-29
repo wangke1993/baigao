@@ -1,0 +1,132 @@
+<script setup lang="ts">
+import { useUser } from '@/store/user'
+
+const user = useUser()
+
+onLaunch(() => {
+  user.restore()
+})
+
+onAppShow(() => {
+  user.restore()
+})
+</script>
+
+<style>
+/* 全局样式：vapor 模式下 App 端只支持样式子集，统一用简单 class + rpx */
+page {
+  background-color: #f0f2f5;
+}
+
+.page {
+  min-height: 100vh;
+  background-color: #f0f2f5;
+  box-sizing: border-box;
+}
+
+.page--padded {
+  padding: 24rpx;
+}
+
+.row {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+}
+
+.col {
+  display: flex;
+  flex-direction: column;
+}
+
+.flex-1 {
+  flex: 1;
+}
+
+.card {
+  background-color: #ffffff;
+  border-radius: 20rpx;
+  padding: 32rpx;
+}
+
+.section-title {
+  color: #1d2541;
+  font-size: 34rpx;
+  font-weight: 700;
+}
+
+.text-title {
+  color: #1d2541;
+  font-size: 32rpx;
+  font-weight: 600;
+}
+
+.text-body {
+  color: #1d2541;
+  font-size: 28rpx;
+}
+
+.text-muted {
+  color: #6b7390;
+  font-size: 24rpx;
+}
+
+.text-primary {
+  color: #0d5ad3;
+}
+
+.btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 88rpx;
+  border-radius: 44rpx;
+  font-size: 30rpx;
+  border-width: 0;
+  background-color: #f4f5fa;
+  color: #1d2541;
+}
+
+.btn::after {
+  border-width: 0;
+}
+
+.btn--primary {
+  background-color: #0d5ad3;
+  color: #ffffff;
+}
+
+.btn--ghost {
+  background-color: #ffffff;
+  color: #0d5ad3;
+  border-width: 2rpx;
+  border-color: #0d5ad3;
+}
+
+.btn--disabled {
+  background-color: #c8d3ea;
+  color: #ffffff;
+}
+
+.input {
+  height: 88rpx;
+  background-color: #f4f5fa;
+  border-radius: 12rpx;
+  padding: 0 24rpx;
+  font-size: 28rpx;
+  color: #1d2541;
+  box-sizing: border-box;
+}
+
+.divider {
+  height: 2rpx;
+  background-color: #eef0f5;
+}
+
+.tip {
+  text-align: center;
+  color: #9aa1b5;
+  font-size: 24rpx;
+  padding: 24rpx 0;
+}
+</style>

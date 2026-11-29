@@ -1,0 +1,78 @@
+<template>
+  <view class="page">
+    <view class="loading" v-if="loading">
+      <text class="loading__text">加载中...</text>
+    </view>
+    <rich-text v-else-if="content" class="article" :nodes="content"></rich-text>
+    <AppEmpty v-else title="内容不存在" desc="文章可能已下线" />
+  </view>
+</template>
+
+<script setup lang="ts">
+import AppEmpty from '@/components/AppEmpty.uvue'
+import { getArticle } from '@/api/article'
+import { API_BASE } from '@/core/env'
+
+const loading = ref(true)
+const content = ref('')
+
+function normalizeHtml(html: string): string {
+  return html
+    .split('src="/api')
+    .join('src="' + API_BASE)
+    .split('data-href="/api')
+    .join('data-href="' + API_BASE)
+}
+
+async function load(id: string, title: string) {
+  loading.value = true
+  try {
+    const result = await getArticle(id)
+    content.value = normalizeHtml(result.data.content || '')
+    const navTitle = title || result.data.articleName
+    if (navTitle) {
+      uni.setNavigationBarTitle({ title: navTitle })
+    }
+  } catch (e) {
+    content.value = ''
+  } finally {
+    loading.value = false
+  }
+}
+
+onLoad((query: any) => {
+  const id = query && query.id ? String(query.id) : ''
+  const title = query && query.title ? String(query.title) : ''
+  if (!id) {
+    loading.value = false
+    return
+  }
+  load(id, title)
+})
+</script>
+
+<style scoped>
+.page {
+  min-height: 100vh;
+  background-color: #ffffff;
+}
+
+.loading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 120rpx 0;
+}
+
+.loading__text {
+  color: #8a91a6;
+  font-size: 26rpx;
+}
+
+.article {
+  padding: 24rpx;
+  color: #333333;
+  font-size: 28rpx;
+  line-height: 1.8;
+}
+</style>

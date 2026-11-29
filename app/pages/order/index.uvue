@@ -1,0 +1,9 @@
+<template>
+  <view class="page page--padded">
+    <AppEmpty title="订单中心建设中" desc="后续将在这里查看订单列表、进度与售后。" />
+  </view>
+</template>
+
+<script setup lang="ts">
+import AppEmpty from '@/components/AppEmpty.uvue'
+</script>

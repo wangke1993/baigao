@@ -1,0 +1,13 @@
+{
+  "name": "curtain-tong-app",
+  "version": "0.1.0",
+  "private": true,
+  "description": "窗帘通多端应用（uni-app x + Vue3 + TypeScript）",
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "devDependencies": {
+    "@dcloudio/uni-app-x": "0.7.139",
+    "typescript": "5.9.3"
+  }
+}

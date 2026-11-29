@@ -1,0 +1,44 @@
+<template>
+  <view class="empty">
+    <view class="empty__dot"></view>
+    <text class="empty__title">{{ title }}</text>
+    <text class="empty__desc" v-if="desc">{{ desc }}</text>
+  </view>
+</template>
+
+<script setup lang="ts">
+defineProps({
+  title: { type: String, default: '暂无数据' },
+  desc: { type: String, default: '' }
+})
+</script>
+
+<style scoped>
+.empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 96rpx 32rpx;
+}
+
+.empty__dot {
+  width: 96rpx;
+  height: 96rpx;
+  border-radius: 48rpx;
+  background-color: #e8edf8;
+  margin-bottom: 24rpx;
+}
+
+.empty__title {
+  color: #6b7390;
+  font-size: 28rpx;
+}
+
+.empty__desc {
+  color: #9aa1b5;
+  font-size: 24rpx;
+  margin-top: 12rpx;
+  text-align: center;
+}
+</style>

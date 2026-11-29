@@ -1,0 +1,24 @@
+<template>
+  <view class="legal">
+    <rich-text class="legal__content" :nodes="html"></rich-text>
+  </view>
+</template>
+
+<script setup lang="ts">
+defineProps({
+  html: { type: String, default: '' }
+})
+</script>
+
+<style scoped>
+.legal {
+  background-color: #ffffff;
+  padding: 24rpx;
+}
+
+.legal__content {
+  color: #333333;
+  font-size: 28rpx;
+  line-height: 1.8;
+}
+</style>

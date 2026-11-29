@@ -1,0 +1,19 @@
+<template>
+  <view class="page">
+    <LegalView :html="html" />
+  </view>
+</template>
+
+<script setup lang="ts">
+import LegalView from '@/components/LegalView.uvue'
+import { USER_AGREEMENT_HTML } from '@/content/agreements'
+
+const html = USER_AGREEMENT_HTML
+</script>
+
+<style scoped>
+.page {
+  min-height: 100vh;
+  background-color: #ffffff;
+}
+</style>

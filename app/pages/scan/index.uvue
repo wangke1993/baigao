@@ -1,0 +1,50 @@
+<template>
+  <view class="page page--padded">
+    <view class="card">
+      <text class="section-title">扫码进入</text>
+      <text class="scene" v-if="scene">场景值：{{ scene }}</text>
+      <text class="scene scene--empty" v-else>未获取到扫码场景</text>
+      <text class="desc">该页面用于承接微信小程序码 / 普通二维码的场景参数，后续可在此跳转到具体业务。</text>
+      <button class="btn btn--primary" @click="goHome">返回首页</button>
+    </view>
+  </view>
+</template>
+
+<script setup lang="ts">
+
+const scene = ref('')
+
+function goHome() {
+  uni.switchTab({ url: '/pages/home/index' })
+}
+
+onLoad((query: any) => {
+  scene.value = query && query.scene ? String(query.scene) : ''
+})
+</script>
+
+<style scoped>
+.card {
+  display: flex;
+  flex-direction: column;
+}
+
+.scene {
+  color: #0d5ad3;
+  font-size: 30rpx;
+  margin-top: 24rpx;
+  font-weight: 600;
+}
+
+.scene--empty {
+  color: #8a91a6;
+  font-weight: 400;
+}
+
+.desc {
+  color: #6b7390;
+  font-size: 24rpx;
+  line-height: 1.7;
+  margin: 20rpx 0 40rpx;
+}
+</style>

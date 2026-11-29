@@ -1,0 +1,134 @@
+<template>
+  <view class="page">
+    <view class="hero">
+      <text class="hero__brand">窗帘通</text>
+      <text class="hero__tagline">窗帘 · 窗饰 · 一站式服务</text>
+      <view class="hero__badge">
+        <text class="hero__badge-text">多端统一 · 数据互通</text>
+      </view>
+    </view>
+
+    <view class="quick">
+      <view class="quick__item" @click="toOrder">
+        <view class="quick__icon quick__icon--blue"></view>
+        <text class="quick__label">订单中心</text>
+        <text class="quick__desc">查看订单与进度</text>
+      </view>
+      <view class="quick__item" @click="toProfile">
+        <view class="quick__icon quick__icon--gold"></view>
+        <text class="quick__label">我的钱包</text>
+        <text class="quick__desc">余额 · 明细 · 提现</text>
+      </view>
+    </view>
+
+    <view class="card notice">
+      <text class="section-title">首页建设中</text>
+      <text class="notice__text">后续将在这里展示商品、活动与订单入口。</text>
+    </view>
+  </view>
+</template>
+
+<script setup lang="ts">
+import { useUser } from '@/store/user'
+
+const user = useUser()
+
+onShow(() => {
+  user.restore()
+})
+
+function toOrder() {
+  uni.switchTab({ url: '/pages/order/index' })
+}
+
+function toProfile() {
+  uni.switchTab({ url: '/pages/profile/index' })
+}
+</script>
+
+<style scoped>
+.hero {
+  padding: 56rpx 40rpx 72rpx;
+  background-color: #0d5ad3;
+  display: flex;
+  flex-direction: column;
+}
+
+.hero__brand {
+  color: #ffffff;
+  font-size: 56rpx;
+  font-weight: 700;
+}
+
+.hero__tagline {
+  color: #dbe6ff;
+  font-size: 26rpx;
+  margin-top: 16rpx;
+}
+
+.hero__badge {
+  margin-top: 32rpx;
+  align-self: flex-start;
+  background-color: rgba(255, 255, 255, 0.16);
+  border-radius: 24rpx;
+  padding: 8rpx 20rpx;
+}
+
+.hero__badge-text {
+  color: #ffffff;
+  font-size: 22rpx;
+}
+
+.quick {
+  display: flex;
+  flex-direction: row;
+  margin: -40rpx 24rpx 0;
+  background-color: #ffffff;
+  border-radius: 20rpx;
+  padding: 28rpx 12rpx;
+}
+
+.quick__item {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.quick__icon {
+  width: 72rpx;
+  height: 72rpx;
+  border-radius: 36rpx;
+  margin-bottom: 16rpx;
+}
+
+.quick__icon--blue {
+  background-color: #e5edff;
+}
+
+.quick__icon--gold {
+  background-color: #f8eeda;
+}
+
+.quick__label {
+  color: #1d2541;
+  font-size: 28rpx;
+  font-weight: 600;
+}
+
+.quick__desc {
+  color: #9aa1b5;
+  font-size: 22rpx;
+  margin-top: 8rpx;
+}
+
+.notice {
+  margin: 24rpx;
+}
+
+.notice__text {
+  color: #6b7390;
+  font-size: 26rpx;
+  margin-top: 16rpx;
+}
+</style>
